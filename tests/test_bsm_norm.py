@@ -174,6 +174,23 @@ class TestBsmMethods(unittest.TestCase):
         p2 = pf.Norm(v1, intr=0.05, divr=0.1).price(strike, 100, 2.5)
         np.testing.assert_almost_equal(p1, p2)
 
+    def test_BsmDisp_theta(self):
+        # -dP/dT from an independent displaced-diffusion formula
+        m = pf.BsmDisp(sigma=0.2, beta=0.5, pivot=100, intr=0.05, divr=0.1)
+        self.assertAlmostEqual(m.theta(100, 100, 1), -1.202253, places=6)
+        m = pf.BsmDisp(sigma=0.2, beta=0.25, pivot=100, intr=0.05, divr=0.01)
+        self.assertAlmostEqual(m.theta(90, 100, 1, cp=-1), -2.166017, places=6)
+
+        strike = np.arange(80, 126, 5)
+        for is_fwd in (False, True):
+            for beta in (0.2, 0.6, 1):
+                for cp in (1, -1):
+                    with self.subTest(is_fwd=is_fwd, beta=beta, cp=cp):
+                        m = pf.BsmDisp(0.2, beta=beta, pivot=125, intr=0.05, divr=0.1, is_fwd=is_fwd)
+                        theta1 = m.theta(strike, 100, 2.5, cp)
+                        theta2 = m.theta_numeric(strike, 100, 2.5, cp)
+                        np.testing.assert_allclose(theta1, theta2, rtol=0, atol=1e-6)
+
 
 if __name__ == "__main__":
     print(f"Pyfeng loaded from {pf.__path__}")

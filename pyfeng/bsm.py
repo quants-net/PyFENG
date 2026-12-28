@@ -600,9 +600,20 @@ class BsmDisp(Bsm):
         return self.beta*super().gamma(strike, spot, texp, cp=cp)
 
     def theta(self, strike, spot, texp, cp=1):
-        spot = self.disp_spot(spot)
-        strike = self.disp_strike(strike, texp)
-        return (1/self.beta)*super().theta(strike, spot, texp, cp=cp)
+        """
+        Displaced BSM option theta (∂C/∂t, same convention as `Bsm.theta`):
+
+            Θ = q·C − (r−q)·cp·K·e^(−rT)·N(cp·d₂) − σ/(2T)·𝒱
+
+        or Θ = r·C − σ/(2T)·𝒱 when is_fwd=True (F₀ is held fixed).
+
+        `Bsm.theta` can't be reused: it holds the displaced strike fixed, although it depends on T,
+        and it calls `self.price`, `self.delta` and `self.vega`, which would displace the inputs twice.
+        """
+        carry, drift = (self.intr, 0.0) if self.is_fwd else (self.divr, self.intr - self.divr)
+        return carry * self.price(strike, spot, texp, cp) \
+               - drift * cp * strike * np.exp(-self.intr*texp) * self.cdf(strike, spot, texp, cp) \
+               - self.sigma_disp / (2 * texp) * self.vega(strike, spot, texp, cp)
 
     def impvol(self, price_in, strike, spot, texp, cp=1, setval=False):
         spot = self.disp_spot(spot)
